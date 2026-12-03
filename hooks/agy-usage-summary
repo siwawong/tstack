@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# AGY Desktop / AGY CLI native PostInvocation usage summary hook (Zero Ambient Noise & Fail-Open).
+# Delegates incremental transcript parsing to skills/tstack/scripts/t-usage-core.py --hook-mode.
+# Always exits 0 and emits valid JSON ({} or injectSteps with systemMessage="" + metadata.user_markdown).
+
+set -euo pipefail
+
+emit_empty() {
+  printf '{}\n' 2>/dev/null || true
+  exit 0
+}
+
+mode_lc="$(printf '%s' "${TSTACK_USAGE_HOOK:-gate}" | tr '[:upper:]' '[:lower:]')"
+case "$mode_lc" in
+  off|0|false|disabled)
+    emit_empty
+    ;;
+esac
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+CORE_SCRIPT=""
+if [[ -n "${PLUGIN_ROOT:-}" && -f "${PLUGIN_ROOT}/skills/tstack/scripts/t-usage-core.py" ]]; then
+  CORE_SCRIPT="${PLUGIN_ROOT}/skills/tstack/scripts/t-usage-core.py"
+elif [[ -f "${SCRIPT_DIR}/../skills/tstack/scripts/t-usage-core.py" ]]; then
+  CORE_SCRIPT="${SCRIPT_DIR}/../skills/tstack/scripts/t-usage-core.py"
+else
+  emit_empty
+fi
+
+# Resolve a real Python binary without invoking slow WindowsApps stubs
+PY_BIN=""
+for cand in python3 python; do
+  p="$(command -v "$cand" 2>/dev/null || true)"
+  [[ -n "$p" ]] || continue
+  case "$p" in
+    *WindowsApps*) continue ;;
+  esac
+  PY_BIN="$p"
+  break
+done
+
+[[ -n "$PY_BIN" ]] || emit_empty
+
+debug_lc="$(printf '%s' "${TSTACK_USAGE_DEBUG:-}" | tr '[:upper:]' '[:lower:]')"
+out=""
+if [[ "$debug_lc" == "1" || "$debug_lc" == "true" || "$debug_lc" == "on" || "$debug_lc" == "yes" ]]; then
+  if out="$("$PY_BIN" "$CORE_SCRIPT" --hook-mode)" && [[ -n "$out" ]]; then
+    printf '%s\n' "$out" 2>/dev/null || true
+  else
+    printf '{}\n' 2>/dev/null || true
+  fi
+else
+  if out="$("$PY_BIN" "$CORE_SCRIPT" --hook-mode 2>/dev/null)" && [[ -n "$out" ]]; then
+    printf '%s\n' "$out" 2>/dev/null || true
+  else
+    printf '{}\n' 2>/dev/null || true
+  fi
+fi
+exit 0

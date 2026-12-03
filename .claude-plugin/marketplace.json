@@ -1,0 +1,15 @@
+{
+  "name": "t-stack-local",
+  "owner": {
+    "name": "Siwawong W."
+  },
+  "description": "Local plugin marketplace for t-stack (Ultra-lightweight, token-optimized E2E Agentic SDLC pipeline).",
+  "plugins": [
+    {
+      "name": "t-stack",
+      "source": "./",
+      "description": "Ultra-lightweight, token-optimized E2E Agentic SDLC pipeline integrated with Graphify, Headroom, and Worktrunk.",
+      "version": "0.1.2611"
+    }
+  ]
+}

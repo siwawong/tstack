@@ -1,0 +1,32 @@
+{
+  "name": "t-stack",
+  "displayName": "t-stack",
+  "version": "0.1.2611",
+  "description": "Ultra-lightweight, token-optimized E2E Agentic SDLC pipeline integrated with Graphify, Headroom, and Worktrunk.",
+  "author": {
+    "name": "Siwawong W."
+  },
+  "license": "MIT",
+  "logo": "assets/logo.png",
+  "keywords": [
+    "tstack",
+    "sdlc",
+    "tdd",
+    "workflow",
+    "worktrunk",
+    "graphify",
+    "headroom",
+    "multi-repo",
+    "subagents",
+    "unslop"
+  ],
+  "category": "developer-tools",
+  "tags": [
+    "workflow",
+    "sdlc",
+    "review",
+    "planning"
+  ],
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json"
+}

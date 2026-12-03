@@ -1,0 +1,7 @@
+interface:
+  display_name: "t-stack Phase 2"
+  short_description: "Isolate Worktrunk branch and draft atomic task plan"
+  icon_small: "./assets/logo.svg"
+  icon_large: "./assets/logo.png"
+  brand_color: "#6366F1"
+  default_prompt: "Use $tstack-phase2 to isolate a worktree and create the atomic task plan."

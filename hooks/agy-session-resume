@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# AGY Desktop / AGY CLI native SessionStart recovery hook (Zero Ambient Noise).
+# Reads camelCase stdin JSON (cwd / workspacePaths), checks for active t-stack state
+# (.tstack/*-progress.md, active feat/* worktree/plan, or DRAFT_PENDING_GATE1 spec).
+# Outputs {} silently when no active state exists; outputs injectSteps only when active.
+
+set -euo pipefail
+
+# emit_json / escape_json helpers adapted from obra/superpowers (MIT License, Copyright (c) 2025 Jesse Vincent).
+# See THIRD_PARTY_NOTICES.md for full notice.
+emit_json() {
+  trap '' PIPE
+  # shellcheck disable=SC2059
+  printf "$@" 2>/dev/null || true
+}
+
+escape_json() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/}"
+  s="${s//$'\t'/\\t}"
+  ESCAPED_JSON="$s"
+}
+
+stdin_payload=""
+if [ ! -t 0 ]; then
+  IFS= read -r -d '' stdin_payload || true
+fi
+
+# Extract candidate workspace dirs from camelCase JSON stdin (or fall back to PWD)
+candidates=()
+extract_paths() {
+  local raw="$1"
+  local py_bin=""
+  if command -v python3 >/dev/null 2>&1 && python3 -c "import json" >/dev/null 2>&1; then
+    py_bin="python3"
+  elif command -v python >/dev/null 2>&1 && python -c "import json" >/dev/null 2>&1; then
+    py_bin="python"
+  fi
+  if [ -n "$py_bin" ]; then
+    while IFS= read -r line; do
+      line="${line%$'\r'}"
+      [ -n "$line" ] && candidates+=("$line")
+    done < <("$py_bin" - "$raw" <<'PY' 2>/dev/null || true
+import json, sys
+try:
+    d = json.loads(sys.argv[1]) if sys.argv[1].strip() else {}
+    seen = []
+    for p in ([d.get("cwd")] + list(d.get("workspacePaths") or [])):
+        if isinstance(p, str) and p.strip() and p not in seen:
+            seen.append(p)
+            print(p)
+except Exception:
+    pass
+PY
+)
+  else
+    # Pure bash fallback for "cwd":"..."
+    if [[ "$raw" =~ \"cwd\"[[:space:]]*:[[:space:]]*\"([^\"]+)\" ]]; then
+      local p="${BASH_REMATCH[1]}"
+      p="${p//\\\\/\\}"
+      p="${p%$'\r'}"
+      candidates+=("$p")
+    fi
+  fi
+}
+
+[ -n "$stdin_payload" ] && extract_paths "$stdin_payload"
+if [ ${#candidates[@]} -eq 0 ]; then
+  candidates+=("$PWD")
+fi
+
+findings=()
+
+scan_dir() {
+  local dir="$1"
+  [ -d "$dir" ] || return 0
+
+  # 1. Active Phase 3 ledger (.tstack/*-progress.md)
+  if [ -d "$dir/.tstack" ]; then
+    local f
+    for f in "$dir/.tstack/"*-progress.md; do
+      [ -f "$f" ] && findings+=("Active ledger: $f (run scripts/t-ledger -Action status before continuing)")
+    done
+  fi
+
+  # 2. Active feat/* branch or linked .worktrees/* with plan/spec
+  if command -v git >/dev/null 2>&1 && git -C "$dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    local br
+    br="$(git -C "$dir" branch --show-current 2>/dev/null || true)"
+    if [[ "$br" == feat/* ]]; then
+      local slug="${br#feat/}"
+      if [ -f "$dir/docs/plans/${slug}-plan.md" ]; then
+        findings+=("Active branch '$br' with plan docs/plans/${slug}-plan.md")
+      elif [ -f "$dir/docs/designs/${slug}-spec.md" ]; then
+        findings+=("Active branch '$br' with spec docs/designs/${slug}-spec.md")
+      fi
+    fi
+  fi
+
+  # 3. Draft spec waiting on Gate 1 (Status: DRAFT_PENDING_GATE1)
+  if [ -d "$dir/docs/designs" ]; then
+    local sf
+    for sf in "$dir/docs/designs/"*-spec.md; do
+      [ -f "$sf" ] || continue
+      if grep -Eq 'Status:\*{0,2}[[:space:]]*DRAFT_PENDING_GATE1' "$sf" 2>/dev/null; then
+        findings+=("Pending Gate 1 spec: $sf (do NOT create worktrees or code before Gate 1 approval)")
+      fi
+    done
+  fi
+}
+
+for d in "${candidates[@]}"; do
+  scan_dir "$d"
+done
+
+if [ ${#findings[@]} -eq 0 ]; then
+  emit_json '{}\n'
+  exit 0
+fi
+
+msg="[t-stack session recovery] Active tstack state detected:"
+for item in "${findings[@]}"; do
+  msg+=$'\n'"- $item"
+done
+msg+=$'\n'"Reload skills/tstack/SKILL.md and ONLY the active phase reference before continuing. Do not re-run completed ledger tasks or bypass Gate 1."
+
+escape_json "$msg"
+emit_json '{"injectSteps":[{"systemMessage":{"systemMessage":"%s"}}]}\n' "$ESCAPED_JSON"
+exit 0

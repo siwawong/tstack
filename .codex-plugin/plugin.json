@@ -1,0 +1,43 @@
+{
+  "name": "t-stack",
+  "version": "0.1.2611",
+  "description": "Ultra-lightweight, token-optimized E2E Agentic SDLC pipeline integrated with Graphify, Headroom, and Worktrunk.",
+  "author": {
+    "name": "Siwawong W."
+  },
+  "license": "MIT",
+  "keywords": [
+    "tstack",
+    "sdlc",
+    "workflow",
+    "tdd",
+    "planning",
+    "review",
+    "worktrunk",
+    "graphify",
+    "headroom",
+    "multi-repo"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "t-stack",
+    "shortDescription": "Token-optimized 4-phase E2E SDLC pipeline",
+    "longDescription": "Ultra-lightweight, token-optimized End-to-End Agentic SDLC pipeline combining EGM spec audit, Superpowers TDD + Worktrunk isolation, and p-stack runtime verification with Graphify and Headroom.",
+    "developerName": "Siwawong W.",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Use $tstack doctor to check my development environment",
+      "Use $tstack-phase1 to brainstorm and draft a feature spec",
+      "Use $tstack-phase4 to verify and ship my feature branch"
+    ],
+    "brandColor": "#6366F1",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.png",
+    "screenshots": []
+  }
+}

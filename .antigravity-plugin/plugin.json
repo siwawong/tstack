@@ -1,0 +1,16 @@
+{
+  "name": "t-stack",
+  "displayName": "t-stack",
+  "version": "0.1.2611",
+  "description": "Ultra-lightweight, token-optimized E2E Agentic SDLC pipeline integrated with Graphify, Headroom, and Worktrunk.",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "/t-setup",
+    "/tstack doctor",
+    "/tstack-phase1 Design a new feature specification",
+    "/tstack-phase4 Verify acceptance criteria and ship my branch"
+  ],
+  "author": {
+    "name": "Siwawong W."
+  }
+}

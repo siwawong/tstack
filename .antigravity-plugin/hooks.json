@@ -1,0 +1,20 @@
+{
+  "tstack-recovery": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "\"hooks/run-hook.cmd\" agy-session-resume",
+        "timeout": 10
+      }
+    ]
+  },
+  "tstack-usage": {
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "\"hooks/run-hook.cmd\" agy-usage-summary",
+        "timeout": 5
+      }
+    ]
+  }
+}

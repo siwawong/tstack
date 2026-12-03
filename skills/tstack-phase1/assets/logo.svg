@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="t-stack logo">
+  <rect width="512" height="512" rx="112" fill="#1E1B4B"/>
+  <!-- Lower isometric layer -->
+  <polygon points="112,292 256,374 256,436 112,354" fill="#312E81"/>
+  <polygon points="400,292 256,374 256,436 400,354" fill="#2E2A75"/>
+  <!-- Upper isometric layer -->
+  <polygon points="256,140 400,222 256,304 112,222" fill="#A5B4FC"/>
+  <polygon points="112,222 256,304 256,374 112,292" fill="#6366F1"/>
+  <polygon points="400,222 256,304 256,374 400,292" fill="#4338CA"/>
+</svg>
