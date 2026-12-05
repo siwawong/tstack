@@ -1,9 +1,6 @@
 : << 'CMDBLOCK'
 @echo off
 REM Cross-platform polyglot wrapper for t-stack lifecycle hook scripts.
-REM Polyglot wrapper pattern and Git Bash discovery adapted from obra/superpowers
-REM (https://github.com/obra/superpowers, MIT License, Copyright (c) 2025 Jesse Vincent).
-REM See THIRD_PARTY_NOTICES.md for the full third-party license text.
 REM Windows: cmd.exe runs this batch block, locates Git Bash / bash.exe, and runs the script.
 REM Unix: sh/bash ignores the CMDBLOCK heredoc and executes the POSIX half below.
 REM Usage: run-hook.cmd <script-name> [args...]

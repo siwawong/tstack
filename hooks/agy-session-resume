@@ -6,8 +6,6 @@
 
 set -euo pipefail
 
-# emit_json / escape_json helpers adapted from obra/superpowers (MIT License, Copyright (c) 2025 Jesse Vincent).
-# See THIRD_PARTY_NOTICES.md for full notice.
 emit_json() {
   trap '' PIPE
   # shellcheck disable=SC2059
@@ -107,6 +105,17 @@ scan_dir() {
       [ -f "$sf" ] || continue
       if grep -Eq 'Status:\*{0,2}[[:space:]]*DRAFT_PENDING_GATE1' "$sf" 2>/dev/null; then
         findings+=("Pending Gate 1 spec: $sf (do NOT create worktrees or code before Gate 1 approval)")
+      fi
+    done
+  fi
+
+  # 4. Draft architecture waiting on Gate A (Status: DRAFT_PENDING_ARCH_GATE)
+  if [ -d "$dir/docs/architecture" ]; then
+    local af
+    for af in "$dir/docs/architecture/"*-arch.md; do
+      [ -f "$af" ] || continue
+      if grep -Eq 'Status:\*{0,2}[[:space:]]*DRAFT_PENDING_ARCH_GATE' "$af" 2>/dev/null; then
+        findings+=("Pending Gate A architecture: $af (do NOT scaffold repos or start Phase 1 before Gate A approval)")
       fi
     done
   fi

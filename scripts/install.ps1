@@ -234,7 +234,7 @@ if ($CreateZipForClaudeDesktop) {
     }
 
     # 2. Per-skill zips (for Customize -> Skills -> Upload)
-    Write-Host "[WARN] Wrapper skills (t-setup, tstack-phase1..4) require the sibling 'tstack' skill; prefer '$pluginName-claude-plugin.zip' over standalone wrapper zips." -ForegroundColor DarkYellow
+    Write-Host "[WARN] Sibling/wrapper skills (t-setup, tstack-architect, tstack-maintain, tstack-unslop, tstack-phase1..4) require the sibling 'tstack' skill; prefer '$pluginName-claude-plugin.zip' over standalone skill zips." -ForegroundColor DarkYellow
     foreach ($skill in $skills) {
         $zipOut = Join-Path $repoRoot "$($skill.Name)-claude-desktop.zip"
         if (Test-Path $zipOut) { Remove-Item $zipOut -Force }

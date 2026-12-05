@@ -247,7 +247,7 @@ if [[ "$CREATE_ZIP" == true ]]; then
   printf "[ZIP] Claude Desktop Plugin Bundle (Recommended) -> %s\n" "$plugin_zip_out"
 
   # 2. Per-skill zips (for Customize -> Skills -> Upload)
-  printf "[WARN] Wrapper skills (t-setup, tstack-phase1..4) require the sibling 'tstack' skill; prefer '%s-claude-plugin.zip' over standalone wrapper zips.\n" "$PLUGIN_NAME"
+  printf "[WARN] Sibling/wrapper skills (t-setup, tstack-architect, tstack-maintain, tstack-unslop, tstack-phase1..4) require the sibling 'tstack' skill; prefer '%s-claude-plugin.zip' over standalone skill zips.\n" "$PLUGIN_NAME"
   for skill in "${SKILLS[@]}"; do
     zip_out="$REPO_ROOT/${skill}-claude-desktop.zip"
     rm -f "$zip_out"

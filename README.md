@@ -244,6 +244,15 @@ Restart or start a new session in **AGY Desktop**, **Claude Co-work**, or **Code
 /tstack doctor
 /t-setup
 
+# Pre-Spec Greenfield / System Architecture (On-Prem | AWS | Azure)
+/tstack-architect <requirement> [--target on-prem|aws|azure|compare] [--reframe] [--arena] [--en|--th|--vi]
+
+# Legacy Codebase Maintenance Playbook (Day-0 Onboard, Triage, Safety-Net Retrofit, 4-Track, Handoff)
+/tstack-maintain [onboard|triage|review|handoff|<customer-request>] [--en|--th|--vi]
+
+# Clean Code, Bad Smells, AI-Slop & TS/.NET/Python Best Practices Audit (Read-Only by Default; Opt-In --fix)
+/tstack-unslop [diff|<path>|docs|--fix] [--stack auto|ts|dotnet|python|none] [--strict] [--en|--th|--vi]
+
 # Standard (single-repo or same-owner multi-repo)
 /tstack-phase1 <your feature or requirement> [--reframe] [--arena] [--en|--th|--vi]
 /tstack-phase2 <slug> [--en|--th|--vi]

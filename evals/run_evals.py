@@ -331,6 +331,37 @@ def det_skill_hygiene() -> CheckResult:
             )
             (tmp_skills / "tstack" / "references" / "model-routing.md").unlink()
             (tmp_skills / "tstack" / "references" / "jev-routing.md").unlink()
+            tm_skill = tmp_skills / "tstack-maintain" / "SKILL.md"
+            tm_skill.write_text(
+                tm_skill.read_text(encoding="utf-8")
+                .replace("<SUBAGENT-STOP>", "")
+                .replace("RETROFIT_REQUIRED", ""),
+                encoding="utf-8",
+            )
+            tu_skill = tmp_skills / "tstack-unslop" / "SKILL.md"
+            tu_skill.write_text(
+                tu_skill.read_text(encoding="utf-8")
+                .replace("<SUBAGENT-STOP>", "")
+                .replace("NEEDS_CLEANUP", ""),
+                encoding="utf-8",
+            )
+            tu_ts = tmp_skills / "tstack-unslop" / "references" / "stack-typescript.md"
+            tu_ts.write_text(
+                tu_ts.read_text(encoding="utf-8").replace("TS-01", "TS-XX"),
+                encoding="utf-8",
+            )
+            tb_skill = tmp_skills / "tstack-brief" / "SKILL.md"
+            tb_skill.write_text(
+                tb_skill.read_text(encoding="utf-8")
+                .replace("<SUBAGENT-STOP>", "")
+                .replace("SECRET_LEAK", ""),
+                encoding="utf-8",
+            )
+            tb_tpl = tmp_skills / "tstack-brief" / "references" / "brief-template.md"
+            tb_tpl.write_text(
+                tb_tpl.read_text(encoding="utf-8").replace("RAW_CODE_VIOLATION", ""),
+                encoding="utf-8",
+            )
             neg = run_ps_script("t-skill-check.ps1", ["-SkillsRoot", str(tmp_skills)], cwd=REPO_ROOT)
             combined = neg.stdout + "\n" + neg.stderr
             if (
@@ -341,8 +372,13 @@ def det_skill_hygiene() -> CheckResult:
                 and "ModelPinning (tstack-phase1/SKILL.md)" in combined
                 and "model-routing.md" in combined
                 and "jev-routing.md" in combined
+                and "MissingInvariant (tstack-maintain/SKILL.md)" in combined
+                and "MissingInvariant (tstack-unslop/SKILL.md)" in combined
+                and "MissingInvariant (tstack-unslop/references/stack-typescript.md)" in combined
+                and "MissingInvariant (tstack-brief/SKILL.md)" in combined
+                and "MissingInvariant (tstack-brief/references/brief-template.md)" in combined
             ):
-                details.append("Negative skill gates PASS (HygieneViolation, >20KB ByteBudget, InvocationPolicy, ModelPinning, missing routing refs)")
+                details.append("Negative skill gates PASS (HygieneViolation, >20KB ByteBudget, InvocationPolicy, ModelPinning, missing routing refs, tstack-maintain, tstack-unslop + stack-pack, & tstack-brief invariants)")
             else:
                 failures.append(f"Negative skill gates failed: exit={neg.returncode}, out={combined.strip()[:320]}")
         finally:
@@ -356,6 +392,59 @@ def det_skill_hygiene() -> CheckResult:
 
     verdict = "PASS" if not failures else "HARD_FAIL"
     return CheckResult("SKILL-HYGIENE", "Eval Schema & Skill Hygiene Guard", "pre", verdict, time.perf_counter() - t0, details, failures)
+
+
+def det_skill_concept() -> CheckResult:
+    t0 = time.perf_counter()
+    details: list[str] = []
+    failures: list[str] = []
+
+    checker = EVALS_DIR / "check_skill_concept.py"
+    if not checker.is_file():
+        return CheckResult(
+            "SKILL-CONCEPT",
+            "Layer 1 Skill Concept Alignment Linter",
+            "pre",
+            "HARD_FAIL",
+            time.perf_counter() - t0,
+            [],
+            [f"Missing concept checker script: {checker}"],
+        )
+
+    res = run_cmd(
+        [sys.executable, str(checker), "--all", "--skip-skill-check", "--json"],
+        cwd=REPO_ROOT,
+        timeout=60,
+    )
+    if res.returncode != 0:
+        failures.append(f"check_skill_concept.py --all failed (exit {res.returncode}): {res.stdout.strip()[:400]}")
+    else:
+        try:
+            payload = json.loads(res.stdout)
+            details.append(
+                f"check_skill_concept.py --all {payload.get('verdict', 'PASS')} "
+                f"({payload.get('checked_files', 0)} files, "
+                f"{payload.get('errors', 0)} errors, {payload.get('warnings', 0)} warnings)"
+            )
+        except json.JSONDecodeError as exc:
+            failures.append(f"check_skill_concept.py emitted invalid JSON: {exc}")
+
+    unit_test = EVALS_DIR / "test_check_skill_concept.py"
+    if unit_test.is_file():
+        ut = run_cmd(
+            [sys.executable, "-m", "unittest", "-v", str(unit_test)],
+            cwd=REPO_ROOT,
+            timeout=60,
+        )
+        if ut.returncode != 0:
+            failures.append(f"test_check_skill_concept.py failed (exit {ut.returncode}): {(ut.stdout + ut.stderr).strip()[:400]}")
+        else:
+            details.append("test_check_skill_concept.py unit & fixture regression tests PASS")
+    else:
+        failures.append(f"Missing unit test suite: {unit_test}")
+
+    verdict = "PASS" if not failures else "HARD_FAIL"
+    return CheckResult("SKILL-CONCEPT", "Layer 1 Skill Concept Alignment Linter", "pre", verdict, time.perf_counter() - t0, details, failures)
 
 
 def det_p0_doctor() -> CheckResult:
@@ -846,10 +935,64 @@ def det_p1_spec_lint() -> CheckResult:
             encoding="utf-8",
         )
 
+        good_arch = tmp_dir / "good-arch.md"
+        good_arch.write_text(
+            textwrap.dedent(
+                """\
+                # Order Platform — System Architecture
+
+                - **Status:** DRAFT_PENDING_ARCH_GATE
+                - **Target:** AWS
+                - **Author:** tester | **Date:** 2026-12-02 | **Handoff Target:** /tstack-phase1
+
+                ## 1. Requirements, Constraints & Capacity Sizing
+                - Peak 120 QPS, 50 GB/yr relational growth, RTO 1h / RPO 15m.
+
+                ## 2. Architecture Style & Tech Stack Matrix
+                - Selected: Modular Monolith on ECS Fargate + RDS PostgreSQL Multi-AZ.
+
+                ## 3. Component & Deployment Blueprint (C4)
+                ```mermaid
+                C4Context
+                  System(orders, "Order Platform")
+                ```
+
+                ## 4. Architecture Decision Records (ADRs)
+                - ADR-01: Choose RDS PostgreSQL over DynamoDB for transactional joins.
+
+                ## 5. Security, Operations, Cost & Diagnostic Score
+                - Private subnets, IAM roles, Secrets Manager, 8/8 Diagnostic Score.
+
+                ## 6. Phase 1 Handoff Map
+                - Single-repo topology; initial spec `/tstack-phase1 core-orders`.
+                """
+            ),
+            encoding="utf-8",
+        )
+
+        arch_secret = "sk-" + "ArchLintSecretFixture1234567890"
+        bad_arch = tmp_dir / "bad-arch.md"
+        bad_arch.write_text(
+            textwrap.dedent(
+                f"""\
+                # Incomplete Architecture
+
+                ## 1. Requirements, Constraints & Capacity Sizing
+                - <your-sizing-here>
+
+                ```env
+                API_KEY="{arch_secret}"
+                ```
+                """
+            ),
+            encoding="utf-8",
+        )
+
         size_flag = ["-Size", "Small"] if IS_WINDOWS else ["--size", "small"]
         pr_flag = ["-Mode", "PR"] if IS_WINDOWS else ["--mode", "pr"]
         verify_flag = ["-Mode", "Verify"] if IS_WINDOWS else ["--mode", "verify"]
         qa_flag = ["-Mode", "QA"] if IS_WINDOWS else ["--mode", "qa"]
+        arch_flag = ["-Mode", "Arch"] if IS_WINDOWS else ["--mode", "arch"]
         good_res = run_ps_script("t-spec-lint.ps1", [str(good_spec), *size_flag], cwd=tmp_dir)
         if good_res.returncode != 0:
             failures.append(f"Good spec failed lint: {good_res.stdout.strip()} {good_res.stderr.strip()}")
@@ -904,6 +1047,20 @@ def det_p1_spec_lint() -> CheckResult:
         else:
             details.append("QA test plan mode rejected missing ISTQB sections, missing AC traceability, and placeholder")
 
+        good_arch_res = run_ps_script("t-spec-lint.ps1", [str(good_arch), *arch_flag], cwd=tmp_dir)
+        if good_arch_res.returncode != 0:
+            failures.append(f"Good Arch doc failed lint: {good_arch_res.stdout.strip()} {good_arch_res.stderr.strip()}")
+        else:
+            details.append("Arch mode (-Mode Arch, 6 H2 + Mermaid C4 + ADR) PASS")
+
+        bad_arch_res = run_ps_script("t-spec-lint.ps1", [str(bad_arch), *arch_flag], cwd=tmp_dir)
+        bad_arch_out = bad_arch_res.stdout + "\n" + bad_arch_res.stderr
+        arch_missing = [t for t in ["MissingHeader", "MissingSection", "MissingDiagram", "MissingADR", "Placeholder", "SecretLeak"] if t not in bad_arch_out]
+        if bad_arch_res.returncode == 0 or arch_missing or arch_secret in bad_arch_out:
+            failures.append(f"Bad Arch doc check failed: exit={bad_arch_res.returncode}, missing={arch_missing}, leaked={arch_secret in bad_arch_out}")
+        else:
+            details.append("Arch mode rejected missing headers/sections/diagram/ADR, placeholder, and fenced-code SecretLeak (without echoing secret)")
+
         bad_res = run_ps_script("t-spec-lint.ps1", [str(bad_spec), *size_flag], cwd=tmp_dir)
         bad_out = bad_res.stdout + "\n" + bad_res.stderr
         if bad_res.returncode == 0:
@@ -929,22 +1086,27 @@ def det_p1_spec_lint() -> CheckResult:
                 sh_bver = run_cmd([str(git_bash), str(TSTACK_SCRIPTS_DIR / "t-spec-lint.sh"), str(bad_verify), "--mode", "verify"], cwd=tmp_dir)
                 sh_gqa = run_cmd([str(git_bash), str(TSTACK_SCRIPTS_DIR / "t-spec-lint.sh"), str(good_qa), "--mode", "qa"], cwd=tmp_dir)
                 sh_bqa = run_cmd([str(git_bash), str(TSTACK_SCRIPTS_DIR / "t-spec-lint.sh"), str(bad_qa), "--mode", "qa"], cwd=tmp_dir)
+                sh_garch = run_cmd([str(git_bash), str(TSTACK_SCRIPTS_DIR / "t-spec-lint.sh"), str(good_arch), "--mode", "arch"], cwd=tmp_dir)
+                sh_barch = run_cmd([str(git_bash), str(TSTACK_SCRIPTS_DIR / "t-spec-lint.sh"), str(bad_arch), "--mode", "arch"], cwd=tmp_dir)
                 sh_bad_out = sh_bad.stdout + "\n" + sh_bad.stderr
                 sh_bpr_out = sh_bpr.stdout + "\n" + sh_bpr.stderr
                 sh_bver_out = sh_bver.stdout + "\n" + sh_bver.stderr
                 sh_bqa_out = sh_bqa.stdout + "\n" + sh_bqa.stderr
+                sh_barch_out = sh_barch.stdout + "\n" + sh_barch.stderr
                 sh_expected = ["MissingHeader", "MultiRepoHeader", "Multiple em-dashes", "Decorative emoji", "Placeholder", "MissingSection"]
                 sh_pr_expected = ["LineBudget", "MissingSection", "Placeholder", "TechnicalWriting/Unslop"]
                 sh_ver_expected = ["Frontmatter", "MissingSection", "Placeholder", "SecretLeak"]
                 sh_qa_expected = ["MissingSection", "Traceability", "Placeholder"]
+                sh_arch_expected = ["MissingHeader", "MissingSection", "MissingDiagram", "MissingADR", "Placeholder", "SecretLeak"]
                 sh_missing = [t for t in sh_expected if t not in sh_bad_out]
                 sh_pr_missing = [t for t in sh_pr_expected if t not in sh_bpr_out]
                 sh_ver_missing = [t for t in sh_ver_expected if t not in sh_bver_out]
                 sh_qa_missing = [t for t in sh_qa_expected if t not in sh_bqa_out]
-                if sh_good.returncode != 0 or sh_ho.returncode != 0 or sh_bad.returncode == 0 or sh_gpr.returncode != 0 or sh_bpr.returncode == 0 or sh_gver.returncode != 0 or sh_bver.returncode == 0 or sh_gqa.returncode != 0 or sh_bqa.returncode == 0 or sh_missing or sh_pr_missing or sh_ver_missing or sh_qa_missing or ("SuperSecret123!" in sh_bver_out):
-                    failures.append(f"t-spec-lint.sh parity failed: good={sh_good.returncode}, ho={sh_ho.returncode}, bad={sh_bad.returncode}, gpr={sh_gpr.returncode}, bpr={sh_bpr.returncode}, gver={sh_gver.returncode}, bver={sh_bver.returncode}, gqa={sh_gqa.returncode}, bqa={sh_bqa.returncode}, missing={sh_missing}, pr_missing={sh_pr_missing}, ver_missing={sh_ver_missing}, qa_missing={sh_qa_missing}")
+                sh_arch_missing = [t for t in sh_arch_expected if t not in sh_barch_out]
+                if sh_good.returncode != 0 or sh_ho.returncode != 0 or sh_bad.returncode == 0 or sh_gpr.returncode != 0 or sh_bpr.returncode == 0 or sh_gver.returncode != 0 or sh_bver.returncode == 0 or sh_gqa.returncode != 0 or sh_bqa.returncode == 0 or sh_garch.returncode != 0 or sh_barch.returncode == 0 or sh_missing or sh_pr_missing or sh_ver_missing or sh_qa_missing or sh_arch_missing or ("SuperSecret123!" in sh_bver_out) or (arch_secret in sh_barch_out):
+                    failures.append(f"t-spec-lint.sh parity failed: good={sh_good.returncode}, ho={sh_ho.returncode}, bad={sh_bad.returncode}, gpr={sh_gpr.returncode}, bpr={sh_bpr.returncode}, gver={sh_gver.returncode}, bver={sh_bver.returncode}, gqa={sh_gqa.returncode}, bqa={sh_bqa.returncode}, garch={sh_garch.returncode}, barch={sh_barch.returncode}, missing={sh_missing}, pr_missing={sh_pr_missing}, ver_missing={sh_ver_missing}, qa_missing={sh_qa_missing}, arch_missing={sh_arch_missing}")
                 else:
-                    details.append("t-spec-lint.sh parity PASS via Git Bash (Spec + PR + Verify + QA modes, SecretLeak redacted, Selective Unslop)")
+                    details.append("t-spec-lint.sh parity PASS via Git Bash (Spec + PR + Verify + QA + Arch modes, SecretLeak redacted, Selective Unslop)")
     finally:
         safe_rmtree(tmp_dir)
 
@@ -1758,23 +1920,25 @@ def det_p0_hooks() -> CheckResult:
         else:
             details.append("Claude post-compact idle repo PASS (0 bytes stdout)")
 
-        # 3. AGY hook with active ledger + pending Gate 1 spec -> returns injectSteps JSON
+        # 3. AGY hook with active ledger + pending Gate 1 spec + pending Gate A arch -> returns injectSteps JSON
         (repo / ".tstack").mkdir(parents=True, exist_ok=True)
         (repo / ".tstack" / "demo-progress.md").write_text("# Ledger\n", encoding="utf-8")
         (repo / "docs" / "designs").mkdir(parents=True, exist_ok=True)
         (repo / "docs" / "designs" / "demo-spec.md").write_text("# Demo\n- **Status:** DRAFT_PENDING_GATE1\n", encoding="utf-8")
+        (repo / "docs" / "architecture").mkdir(parents=True, exist_ok=True)
+        (repo / "docs" / "architecture" / "demo-arch.md").write_text("# Arch\n- **Status:** DRAFT_PENDING_ARCH_GATE\n", encoding="utf-8")
         act_agy = invoke_hook("agy-session-resume", {"cwd": str(repo), "workspacePaths": [str(repo)]})
         try:
             agy_parsed = json.loads(act_agy.stdout)
             sys_msg = agy_parsed["injectSteps"][0]["systemMessage"]["systemMessage"]
-            if "Active ledger" in sys_msg and "Pending Gate 1 spec" in sys_msg:
-                details.append("AGY agy-session-resume active state PASS (detected ledger + DRAFT_PENDING_GATE1)")
+            if "Active ledger" in sys_msg and "Pending Gate 1 spec" in sys_msg and "Pending Gate A architecture" in sys_msg:
+                details.append("AGY agy-session-resume active state PASS (detected ledger + DRAFT_PENDING_GATE1 + DRAFT_PENDING_ARCH_GATE)")
             else:
                 failures.append(f"AGY active injectSteps missing expected hints: {sys_msg!r}")
         except Exception as exc:
             failures.append(f"AGY active hook invalid JSON ({exc}): out={act_agy.stdout!r} err={act_agy.stderr!r}")
 
-        # 4. Claude Code post-compact hook with active feat/* branch + plan -> returns hookSpecificOutput.additionalContext
+        # 4. Claude Code post-compact hook with active feat/* branch + plan + pending Gate A arch -> returns hookSpecificOutput.additionalContext
         run_cmd(["git", "checkout", "-b", "feat/demo"], cwd=repo)
         (repo / "docs" / "plans").mkdir(parents=True, exist_ok=True)
         (repo / "docs" / "plans" / "demo-plan.md").write_text("# Plan\n", encoding="utf-8")
@@ -1782,8 +1946,8 @@ def det_p0_hooks() -> CheckResult:
         try:
             cc_parsed = json.loads(act_cc.stdout)
             ctx = cc_parsed["hookSpecificOutput"]["additionalContext"]
-            if "Active branch 'feat/demo'" in ctx and "Active ledger" in ctx:
-                details.append("Claude post-compact active state PASS (valid hookSpecificOutput.additionalContext)")
+            if "Active branch 'feat/demo'" in ctx and "Active ledger" in ctx and "Pending Gate A architecture" in ctx:
+                details.append("Claude post-compact active state PASS (valid hookSpecificOutput.additionalContext + Gate A)")
             else:
                 failures.append(f"Claude post-compact missing expected context: {ctx!r}")
         except Exception as exc:
@@ -2504,6 +2668,33 @@ def det_p0_usage() -> CheckResult:
             details.append("Gate-mode revisit/multi-child Subagent Guard + P4 VerifyOnly + Model Tip suppression + --phase-summary/session_subagents/JEV + JEV mock redaction/redirect/verdicts PASS")
         else:
             failures.append(f"Gate/ModelTip/JEV extended checks failed: g4_ok={g4_ok}, jev_ok={jev_ok}")
+
+        # Verify AUX phase attribution for tstack-architect, tstack-maintain, and t-spec-lint -Mode Arch
+        u_spec = importlib.util.spec_from_file_location("t_usage_core_eval", TSTACK_SCRIPTS_DIR / "t-usage-core.py")
+        assert u_spec and u_spec.loader
+        u_mod = importlib.util.module_from_spec(u_spec)
+        u_spec.loader.exec_module(u_mod)
+        aux_checks = [
+            u_mod.detect_phase_from_user_text("/tstack-architect design on aws") == (True, "AUX"),
+            u_mod.detect_phase_from_user_text("/tstack architect design on azure") == (True, "AUX"),
+            u_mod.detect_phase_from_user_text("/tstack-maintain onboard") == (True, "AUX"),
+            u_mod.detect_phase_from_user_text("/tstack maintain triage bug") == (True, "AUX"),
+            u_mod.detect_phase_from_user_text("/tstack-unslop diff") == (True, "AUX"),
+            u_mod.detect_phase_from_user_text("/tstack unslop src/app.ts --strict") == (True, "AUX"),
+            u_mod.detect_phase_from_tool_call("read_file", "skills/tstack/references/architect.md")[:2] == (True, "AUX"),
+            u_mod.detect_phase_from_tool_call("read_file", "skills/tstack-maintain/SKILL.md")[:2] == (True, "AUX"),
+            u_mod.detect_phase_from_tool_call("read_file", "skills/tstack-unslop/SKILL.md")[:2] == (True, "AUX"),
+            u_mod.detect_phase_from_tool_call("read_file", "skills/tstack-unslop/references/rubric.md")[:2] == (True, "AUX"),
+            u_mod.detect_phase_from_tool_call("read_file", "skills/tstack-unslop/references/stack-typescript.md")[:2] == (True, "AUX"),
+            u_mod.detect_phase_from_tool_call("read_file", "skills/tstack-unslop/references/stack-dotnet.md")[:2] == (True, "AUX"),
+            u_mod.detect_phase_from_tool_call("read_file", "skills/tstack-unslop/references/stack-python.md")[:2] == (True, "AUX"),
+            u_mod.detect_phase_from_tool_call("run_command", "scripts/t-spec-lint.ps1 docs/architecture/foo-arch.md -Mode Arch", "AUX")[:2] == (True, None),
+            u_mod.detect_phase_from_tool_call("run_command", "scripts/t-spec-lint.sh docs/architecture/foo-arch.md --mode arch", "AUX")[:2] == (True, None),
+        ]
+        if all(aux_checks):
+            details.append("t-usage-core AUX attribution for tstack-architect, tstack-maintain, tstack-unslop, and -Mode Arch PASS")
+        else:
+            failures.append(f"t-usage-core AUX attribution checks failed: {aux_checks}")
     finally:
         safe_rmtree(tmp_dir)
 
@@ -2511,9 +2702,42 @@ def det_p0_usage() -> CheckResult:
     return CheckResult("P0-USAGE", "t-usage CLI & AGY PostInvocation Usage Hook (AC-1..AC-8)", 0, verdict, time.perf_counter() - t0, details, failures)
 
 
+def det_brief_bundle() -> CheckResult:
+    t0 = time.perf_counter()
+    details: list[str] = []
+    failures: list[str] = []
+
+    unit_test = EVALS_DIR / "test_t_brief.py"
+    if not unit_test.is_file():
+        return CheckResult(
+            "BRIEF-01",
+            "tstack-brief Portable Handoff Bundle (collect/verify/pack AC-1..AC-7)",
+            "aux",
+            "HARD_FAIL",
+            time.perf_counter() - t0,
+            [],
+            [f"Missing unit test suite: {unit_test}"],
+        )
+
+    ut = run_cmd(
+        [sys.executable, "-m", "unittest", "-v", "evals.test_t_brief"],
+        cwd=REPO_ROOT,
+        timeout=120,
+    )
+    if ut.returncode != 0:
+        failures.append(f"test_t_brief.py failed (exit {ut.returncode}): {(ut.stdout + ut.stderr).strip()[-400:]}")
+    else:
+        details.append("test_t_brief.py (collect L1/L2/L3 + AST/FALLBACK + verify 4 rules/no-echo + pack standalone zip + .ps1/.sh parity) PASS")
+
+    verdict = "PASS" if not failures else "HARD_FAIL"
+    return CheckResult("BRIEF-01", "tstack-brief Portable Handoff Bundle (collect/verify/pack AC-1..AC-7)", "aux", verdict, time.perf_counter() - t0, details, failures)
+
+
 def run_deterministic_suite(selected_ids: set[str] | None) -> list[CheckResult]:
     checks = [
         ("SKILL-HYGIENE", det_skill_hygiene),
+        ("SKILL-CONCEPT", det_skill_concept),
+        ("BRIEF-01", det_brief_bundle),
         ("P0-01", det_p0_doctor),
         ("P0-HOOKS", det_p0_hooks),
         ("P0-USAGE", det_p0_usage),
@@ -2620,12 +2844,12 @@ def invoke_agent(
     isolated: bool = False,
 ) -> tuple[int, str]:
     if runner == "agy":
-        cmd = ["agy", "--print", "--output-format", "text", "--print-timeout", f"{timeout}s"]
+        cmd = ["agy", "--output-format", "text", "--print-timeout", f"{timeout}s"]
         if isolated and os.environ.get("GEMINI_API_KEY"):
             cmd += ["--settings", json.dumps({"modelProvider": "gemini", "enableTerminalSandbox": False})]
         if model:
             cmd += ["--model", model]
-        cmd.append(prompt)
+        cmd += ["--print", prompt]
         res = run_cmd(cmd, cwd=cwd, timeout=timeout + 30)
         return res.returncode, (res.stdout + "\n" + res.stderr).strip()
 

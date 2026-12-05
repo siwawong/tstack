@@ -17,6 +17,7 @@ __pycache__/
 
 # Maven
 target/
+dist/
 
 # JetBrains IDE
 .idea/
